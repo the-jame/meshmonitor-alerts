@@ -1,0 +1,129 @@
+services:
+  # Polls USGS and posts M2.5+ earthquakes in the configured box.
+  quake-alert:
+    build: ./quake-alert
+    image: meshmonitor-quake-alert:latest
+    container_name: quake-alert
+    restart: unless-stopped
+    networks:
+      - meshmonitor
+    volumes:
+      - quake-alert-data:/data
+    environment:
+      - MESHMONITOR_URL=${MESHMONITOR_URL:-http://meshmonitor:3001}
+      - MESHMONITOR_API_TOKEN=${MM_API_TOKEN:-}
+      - MESHMONITOR_SOURCE_ID=${MESHMONITOR_SOURCE_ID:-default}
+      - MESHTASTIC_CHANNEL=${QUAKE_CHANNEL:-0}
+      - TEST_CHANNEL=${TEST_CHANNEL:-1}
+      - MIN_MAGNITUDE=${QUAKE_MIN_MAG:-2.5}
+      - POLL_SECONDS=${QUAKE_POLL_SECONDS:-60}
+      - INITIAL_LOOKBACK_MINUTES=${QUAKE_LOOKBACK_MINUTES:-60}
+      - MIN_LATITUDE=${QUAKE_MIN_LAT:-32.5}
+      - MAX_LATITUDE=${QUAKE_MAX_LAT:-36.0}
+      - MIN_LONGITUDE=${QUAKE_MIN_LON:--124.5}
+      - MAX_LONGITUDE=${QUAKE_MAX_LON:--114.0}
+      - ALERT_ON_START=${QUAKE_ALERT_ON_START:-false}
+      - EARTHQUAKE_ONLY=${QUAKE_EARTHQUAKE_ONLY:-true}
+      - CALIFORNIA_ONLY=${QUAKE_CALIFORNIA_ONLY:-true}
+      - EXCLUDE_AREAS=${QUAKE_EXCLUDE_AREAS:-}
+      - SHORT_BASE=${SHORT_BASE:-}
+      - SHORT_API_TOKEN=${SHORT_API_TOKEN:-}
+      - DRY_RUN=${QUAKE_DRY_RUN:-false}
+      - TZ=${TZ:-UTC}
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Polls CAL FIRE active incidents and posts fires over MIN_ACRES.
+  fire-alert:
+    build: ./fire-alert
+    image: meshmonitor-fire-alert:latest
+    container_name: fire-alert
+    restart: unless-stopped
+    networks:
+      - meshmonitor
+    volumes:
+      - fire-alert-data:/data
+    environment:
+      - MESHMONITOR_URL=${MESHMONITOR_URL:-http://meshmonitor:3001}
+      - MESHMONITOR_API_TOKEN=${MM_API_TOKEN:-}
+      - MESHMONITOR_SOURCE_ID=${MESHMONITOR_SOURCE_ID:-default}
+      - MESHTASTIC_CHANNEL=${FIRE_CHANNEL:-0}
+      - TEST_CHANNEL=${TEST_CHANNEL:-1}
+      - MIN_ACRES=${FIRE_MIN_ACRES:-100}
+      - POLL_SECONDS=${FIRE_POLL_SECONDS:-300}
+      - ALERT_ON_START=${FIRE_ALERT_ON_START:-false}
+      - UPDATE_MINUTES=${FIRE_UPDATE_MINUTES:-90}
+      - GROWTH_ACRES=${FIRE_GROWTH_ACRES:-50}
+      - TYPES=${FIRE_TYPES:-Wildfire,Fire}
+      - EXCLUDE_COUNTIES=${FIRE_EXCLUDE_COUNTIES:-}
+      - MIN_LATITUDE=${FIRE_MIN_LAT:-32.5}
+      - MAX_LATITUDE=${FIRE_MAX_LAT:-36.0}
+      - MIN_LONGITUDE=${FIRE_MIN_LON:--124.5}
+      - MAX_LONGITUDE=${FIRE_MAX_LON:--114.0}
+      - SHORT_BASE=${SHORT_BASE:-}
+      - SHORT_API_TOKEN=${SHORT_API_TOKEN:-}
+      - DRY_RUN=${FIRE_DRY_RUN:-false}
+      - TZ=${TZ:-UTC}
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Polls NWS and posts severe California weather alerts.
+  weather-alert:
+    build: ./weather-alert
+    image: meshmonitor-weather-alert:latest
+    container_name: weather-alert
+    restart: unless-stopped
+    networks:
+      - meshmonitor
+    volumes:
+      - weather-alert-data:/data
+    environment:
+      - MESHMONITOR_URL=${MESHMONITOR_URL:-http://meshmonitor:3001}
+      - MESHMONITOR_API_TOKEN=${MM_API_TOKEN:-}
+      - MESHMONITOR_SOURCE_ID=${MESHMONITOR_SOURCE_ID:-default}
+      - MESHTASTIC_CHANNEL=${WEATHER_CHANNEL:-0}
+      - TEST_CHANNEL=${TEST_CHANNEL:-1}
+      - POLL_SECONDS=${WEATHER_POLL_SECONDS:-300}
+      - ALERT_ON_START=${WEATHER_ALERT_ON_START:-false}
+      - MIN_SEVERITY=${WEATHER_MIN_SEVERITY:-Severe}
+      - COOLDOWN_MINUTES=${WEATHER_COOLDOWN_MINUTES:-60}
+      - MAX_PER_HOUR=${WEATHER_MAX_PER_HOUR:-6}
+      - EVENTS=${WEATHER_EVENTS:-}
+      - AREA_TERMS=${WEATHER_AREA_TERMS:-}
+      - EXCLUDE_AREAS=${WEATHER_EXCLUDE_AREAS:-}
+      - MIN_LATITUDE=${WEATHER_MIN_LAT:-32.5}
+      - MAX_LATITUDE=${WEATHER_MAX_LAT:-36.0}
+      - MIN_LONGITUDE=${WEATHER_MIN_LON:--124.5}
+      - MAX_LONGITUDE=${WEATHER_MAX_LON:--114.0}
+      - USER_AGENT=${WEATHER_USER_AGENT:-meshmonitor-weather-alert/1.0}
+      - DRY_RUN=${WEATHER_DRY_RUN:-false}
+      - TZ=${TZ:-UTC}
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# Shared with the running MeshMonitor container. Remove this block and set
+# MESHMONITOR_URL to a reachable address if you don't share a Docker network.
+networks:
+  meshmonitor:
+    external: true
+    name: ${MESH_NETWORK:-meshmonitor}
+
+volumes:
+  quake-alert-data:
+  fire-alert-data:
+  weather-alert-data:
