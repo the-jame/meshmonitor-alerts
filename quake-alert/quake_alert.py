@@ -37,6 +37,7 @@ Optional env (defaults shown):
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import sys
@@ -49,6 +50,12 @@ from datetime import datetime, timedelta, timezone
 from shortlinks import shorten, short_code
 
 USGS_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
+
+# USGS replaces automatic solutions (ids like ew1234567890) with reviewed ones
+# (ids like ci41581136) under a *new* event id but the same origin time and
+# epicenter. Anything inside this window/radius counts as the same earthquake.
+REVISION_SECONDS = 120
+REVISION_KM = 25.0
 
 
 def env_bool(name: str, default: bool = False) -> bool:
@@ -356,6 +363,42 @@ def send_test_message(cfg: Config, text: str) -> bool:
 # Polling                                                                     #
 # --------------------------------------------------------------------------- #
 
+def _epicenter(feature: dict) -> tuple[float | None, float | None]:
+    coords = (feature.get("geometry", {}) or {}).get("coordinates") or []
+    if len(coords) >= 2:
+        try:
+            return float(coords[1]), float(coords[0])
+        except (TypeError, ValueError):
+            pass
+    return None, None
+
+
+def _distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    radius = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = p2 - p1
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * radius * math.asin(min(1.0, math.sqrt(a)))
+
+
+def _is_revision(meta: dict, t_ms: int, lat, lon) -> bool:
+    """True when a new event id looks like a re-issued solution of a seen one."""
+    try:
+        dt = abs(int(meta.get("t") or 0) - int(t_ms)) / 1000.0
+    except (TypeError, ValueError):
+        return False
+    if dt > REVISION_SECONDS:
+        return False
+    m_lat, m_lon = meta.get("lat"), meta.get("lon")
+    if None in (lat, lon, m_lat, m_lon):
+        return dt <= 30.0  # no coordinates to compare: require a tight time match
+    try:
+        return _distance_km(float(lat), float(lon), float(m_lat), float(m_lon)) <= REVISION_KM
+    except (TypeError, ValueError):
+        return dt <= 30.0
+
+
 def poll_once(cfg: Config, state: dict, initial: bool = False, dry_seed: bool = False,
               force_alert: bool = False) -> int:
     now_ms = int(time.time() * 1000)
@@ -382,6 +425,18 @@ def poll_once(cfg: Config, state: dict, initial: bool = False, dry_seed: bool = 
         event_id = feature.get("id")
         if not event_id or event_id in seen:
             continue
+        props = feature.get("properties", {}) or {}
+        t_ms = int(props.get("time") or 0)
+        lat, lon = _epicenter(feature)
+        original = next(
+            (sid for sid, meta in seen.items() if _is_revision(meta, t_ms, lat, lon)),
+            None,
+        )
+        if original:
+            log(f"skipping {event_id}: revised solution of {original} "
+                f"(M{props.get('mag')}, same origin)")
+            seen[event_id] = {"t": t_ms, "mag": props.get("mag"), "lat": lat, "lon": lon}
+            continue
         new_events.append(feature)
 
     # Oldest first so the channel reads in chronological order.
@@ -401,7 +456,13 @@ def poll_once(cfg: Config, state: dict, initial: bool = False, dry_seed: bool = 
         else:
             log(f"seeded event M{props.get('mag')} {props.get('place')} (no alert)")
 
-        seen[feature["id"]] = {"t": props.get("time") or 0, "mag": props.get("mag")}
+        lat, lon = _epicenter(feature)
+        seen[feature["id"]] = {
+            "t": props.get("time") or 0,
+            "mag": props.get("mag"),
+            "lat": lat,
+            "lon": lon,
+        }
 
     state["last_poll"] = now_ms
     save_state(cfg.state_file, state)
