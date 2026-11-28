@@ -109,6 +109,7 @@ class Config:
             for tok in raw_test.replace(";", ",").replace(" ", ",").split(",")
             if tok.strip().isdigit()
         )) or [1]
+        self.channel_stagger = max(0, env_int("CHANNEL_STAGGER_SECONDS", 8))
         self.poll_seconds = max(60, env_int("POLL_SECONDS", 300))
         self.alert_on_start = env_bool("ALERT_ON_START", False)
         self.min_severity = os.environ.get("MIN_SEVERITY", "Severe").strip().lower()
@@ -448,7 +449,14 @@ def _send_to(cfg: Config, text: str, channels: list[int]) -> bool:
         log("ERROR: MESHMONITOR_API_TOKEN is not set; cannot send")
         return False
 
-    results = [_send_one(cfg, text, channel) for channel in channels]
+    results = []
+    for index, channel in enumerate(channels):
+        if index and cfg.channel_stagger:
+            # Give the previous channel's transmission and ack window time to
+            # clear; back-to-back sends on separate channels collide.
+            log(f"waiting {cfg.channel_stagger}s before channel {channel}")
+            time.sleep(cfg.channel_stagger)
+        results.append(_send_one(cfg, text, channel))
     if len(results) > 1 and all(results):
         log(f"delivered to channels {channels}")
     return all(results)
