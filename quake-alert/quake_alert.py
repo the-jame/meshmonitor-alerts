@@ -224,7 +224,7 @@ def format_quake(feature: dict, max_bytes: int = 190) -> str:
     except (TypeError, ValueError, OSError):
         time_text, zone_text = "??:??", ""
 
-    prefix = f"USGS: M{magnitude:g}" if isinstance(magnitude, (int, float)) else "USGS:"
+    prefix = f"[USGS] M{magnitude:g}" if isinstance(magnitude, (int, float)) else "[USGS]"
     time_part = f"{time_text} {zone_text}".strip() if time_text != "??:??" else ""
 
     coords_part = ""

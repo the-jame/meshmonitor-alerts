@@ -247,7 +247,7 @@ def format_fire(p: dict, cfg: Config, delta: float | None = None) -> str:
     county_part = f"{county} Co" if county else ""
 
     def assemble(title: str, include_cont: bool, url: str) -> str:
-        parts = [f"{label}: {title}", acres_part]
+        parts = [f"[{label}] {title}".strip(), acres_part]
         if include_cont and cont_part:
             parts.append(cont_part)
         if county_part:
@@ -442,7 +442,7 @@ def send_sample_fire(cfg: Config) -> int:
         log(f"most recent {p.get('Name')} ({acres_of(p):,.0f} ac, {p.get('County')})")
         text = format_fire(p, cfg)
     else:
-        text = ("CAL FIRE: Sample Fire | 500 ac | 25% contained | Los Angeles Co | "
+        text = ("[CAL FIRE] Sample Fire | 500 ac | 25% contained | Los Angeles Co | "
                 "https://www.fire.ca.gov/incidents/")
         log("no qualifying incidents in the archive; using synthetic sample")
 

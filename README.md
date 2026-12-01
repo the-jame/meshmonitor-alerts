@@ -13,9 +13,9 @@ Optional: [`shortener/`](shortener/) replaces long event URLs with
 `https://your-host/q/ab12` links served from Cloudflare Workers + KV.
 
 ```
-USGS: M3.31 | 5 km WSW of Manhattan Beach, CA | 21:17 PST | 33.86,-118.46 | d=10km | https://links.example.com/q/3yog
-NWS: Severe Thunderstorm Warning | Los Angeles, CA | until 9:45 AM
-CAL FIRE: Norte Fire | 570 ac | 100% contained | Orange Co | https://links.example.com/f/wht6
+[USGS] M3.31 | 5 km WSW of Manhattan Beach, CA | 21:17 PST | 33.86,-118.46 | d=10km | https://links.example.com/q/3yog
+[NWS] Severe Thunderstorm Warning | Los Angeles, CA | until 9:45 AM
+[CAL FIRE] Norte Fire | 570 ac | 100% contained | Orange Co | https://links.example.com/f/wht6
 ```
 
 ## How it works
@@ -126,10 +126,10 @@ Everything is one line, `|`-separated, prefixed with its source so the feed is
 readable at a glance:
 
 ```
-USGS: M3.31 | 5 km WSW of Manhattan Beach, CA | 21:17 PST | 33.86,-118.46 | d=10km | <link>
-CAL FIRE: Norte Fire | 570 ac | 100% contained | Orange Co | <link>
-CAL FIRE update: Norte Fire | 690 ac (+120) | 90% contained | Orange Co | <link>
-NWS: Severe Thunderstorm Warning | Los Angeles, CA | until 9:45 AM
+[USGS] M3.31 | 5 km WSW of Manhattan Beach, CA | 21:17 PST | 33.86,-118.46 | d=10km | <link>
+[CAL FIRE] Norte Fire | 570 ac | 100% contained | Orange Co | <link>
+[CAL FIRE update] Norte Fire | 690 ac (+120) | 90% contained | Orange Co | <link>
+[NWS] Severe Thunderstorm Warning | Los Angeles, CA | until 9:45 AM
 ```
 
 Messages are truncated to `MAX_MESSAGE_BYTES` without cutting a URL. Longest

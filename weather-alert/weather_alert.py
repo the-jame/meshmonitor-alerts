@@ -388,7 +388,7 @@ def format_alert(cfg: Config, p: dict) -> str:
         hour = local.strftime("%I").lstrip("0") or "12"
         until = f"until {hour}:{local.strftime('%M %p')}"
 
-    text = f"NWS: {event} | {area}"
+    text = f"[NWS] {event} | {area}"
     if until:
         text += f" | {until}"
     return truncate_bytes(text, cfg.max_message_bytes)
@@ -566,7 +566,7 @@ def send_sample_weather(cfg: Config) -> int:
     else:
         local = (datetime.now(timezone.utc) + timedelta(hours=1)).astimezone()
         hour = local.strftime("%I").lstrip("0") or "12"
-        text = f"NWS: Flash Flood Warning | San Diego County | until {hour}:{local.strftime('%M %p')}"
+        text = f"[NWS] Flash Flood Warning | San Diego County | until {hour}:{local.strftime('%M %p')}"
         log("no qualifying archived alerts; using synthetic sample")
 
     log(f"sending sample alert to test channel(s) {cfg.test_channels}: {text}")
