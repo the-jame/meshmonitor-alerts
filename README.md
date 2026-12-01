@@ -67,6 +67,7 @@ All three share these:
 | `MESHMONITOR_SOURCE_ID` | `default` | source id or `default` |
 | `MESHTASTIC_CHANNEL` | `0` | channels for real alerts; comma-separate for several, e.g. `0,3` |
 | `TEST_CHANNEL` | `1` | channel for tests/samples only |
+| `SEND_GAP_SECONDS` | `15` | minimum gap between **any** two transmissions, across channels and alerts |
 | `DRY_RUN` | `false` | log instead of send |
 
 Each alert is posted once per configured channel. Failures are per channel and

@@ -95,7 +95,7 @@ class Config:
             for tok in raw_test.replace(";", ",").replace(" ", ",").split(",")
             if tok.strip().isdigit()
         )) or [1]
-        self.channel_stagger = max(0, env_int("CHANNEL_STAGGER_SECONDS", 8))
+        self.send_gap = max(0, env_int("SEND_GAP_SECONDS", 15))
         self.min_acres = env_float("MIN_ACRES", 100.0)
         self.poll_seconds = max(60, env_int("POLL_SECONDS", 300))
         self.alert_on_start = env_bool("ALERT_ON_START", False)
@@ -279,7 +279,25 @@ def format_fire(p: dict, cfg: Config, delta: float | None = None) -> str:
 # MeshMonitor send                                                            #
 # --------------------------------------------------------------------------- #
 
+_last_send_at = 0.0
+
+
+def _throttle(cfg: Config) -> None:
+    """Keep at least SEND_GAP_SECONDS between any two transmissions."""
+    global _last_send_at
+    if cfg.send_gap <= 0:
+        return
+    now = time.monotonic()
+    if _last_send_at:
+        wait = cfg.send_gap - (now - _last_send_at)
+        if wait > 0:
+            log(f"spacing messages: waiting {wait:.0f}s")
+            time.sleep(wait)
+    _last_send_at = time.monotonic()
+
+
 def _send_one(cfg: Config, text: str, channel: int) -> bool:
+    _throttle(cfg)
     body = json.dumps({"text": text, "channel": channel}).encode("utf-8")
     request = urllib.request.Request(
         f"{cfg.base_url}/api/v1/sources/{urllib.parse.quote(cfg.source_id, safe='')}/messages",
@@ -330,14 +348,7 @@ def _send_to(cfg: Config, text: str, channels: list[int]) -> bool:
         log("ERROR: MESHMONITOR_API_TOKEN is not set; cannot send")
         return False
 
-    results = []
-    for index, channel in enumerate(channels):
-        if index and cfg.channel_stagger:
-            # Give the previous channel's transmission and ack window time to
-            # clear; back-to-back sends on separate channels collide.
-            log(f"waiting {cfg.channel_stagger}s before channel {channel}")
-            time.sleep(cfg.channel_stagger)
-        results.append(_send_one(cfg, text, channel))
+    results = [_send_one(cfg, text, channel) for channel in channels]
     if len(results) > 1 and all(results):
         log(f"delivered to channels {channels}")
     return all(results)
@@ -399,7 +410,6 @@ def poll_once(cfg: Config, state: dict, seed: bool = False) -> int:
             if send_message(cfg, format_fire(p, cfg)):
                 sent += 1
                 alerted[uid] = {"t": now, "acres": current}
-                time.sleep(2)
             continue
 
         # Growth update: throttled per fire, and only if it grew meaningfully
@@ -415,7 +425,6 @@ def poll_once(cfg: Config, state: dict, seed: bool = False) -> int:
         if send_message(cfg, format_fire(p, cfg, delta=grew)):
             sent += 1
             alerted[uid] = {"t": now, "acres": current}
-            time.sleep(2)
 
     state["last_poll"] = int(now * 1000)
     save_state(cfg.state_file, state)

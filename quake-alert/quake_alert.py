@@ -102,7 +102,7 @@ class Config:
             for tok in raw_test.replace(";", ",").replace(" ", ",").split(",")
             if tok.strip().isdigit()
         )) or [1]
-        self.channel_stagger = max(0, env_int("CHANNEL_STAGGER_SECONDS", 8))
+        self.send_gap = max(0, env_int("SEND_GAP_SECONDS", 15))
         self.min_magnitude = env_float("MIN_MAGNITUDE", 2.5)
         self.poll_seconds = max(30, env_int("POLL_SECONDS", 60))
         self.initial_lookback_minutes = max(0, env_int("INITIAL_LOOKBACK_MINUTES", 60))
@@ -291,7 +291,25 @@ def truncate_bytes(text: str, limit: int) -> str:
 # MeshMonitor send                                                            #
 # --------------------------------------------------------------------------- #
 
+_last_send_at = 0.0
+
+
+def _throttle(cfg: Config) -> None:
+    """Keep at least SEND_GAP_SECONDS between any two transmissions."""
+    global _last_send_at
+    if cfg.send_gap <= 0:
+        return
+    now = time.monotonic()
+    if _last_send_at:
+        wait = cfg.send_gap - (now - _last_send_at)
+        if wait > 0:
+            log(f"spacing messages: waiting {wait:.0f}s")
+            time.sleep(wait)
+    _last_send_at = time.monotonic()
+
+
 def _send_one(cfg: Config, text: str, channel: int) -> bool:
+    _throttle(cfg)
     body = json.dumps({"text": text, "channel": channel}).encode("utf-8")
     request = urllib.request.Request(
         f"{cfg.base_url}/api/v1/sources/{urllib.parse.quote(cfg.source_id, safe='')}/messages",
@@ -342,14 +360,7 @@ def _send_to(cfg: Config, text: str, channels: list[int]) -> bool:
         log("ERROR: MESHMONITOR_API_TOKEN is not set; cannot send")
         return False
 
-    results = []
-    for index, channel in enumerate(channels):
-        if index and cfg.channel_stagger:
-            # Give the previous channel's transmission and ack window time to
-            # clear; back-to-back sends on separate channels collide.
-            log(f"waiting {cfg.channel_stagger}s before channel {channel}")
-            time.sleep(cfg.channel_stagger)
-        results.append(_send_one(cfg, text, channel))
+    results = [_send_one(cfg, text, channel) for channel in channels]
     if len(results) > 1 and all(results):
         log(f"delivered to channels {channels}")
     return all(results)
@@ -460,7 +471,6 @@ def poll_once(cfg: Config, state: dict, initial: bool = False, dry_seed: bool = 
             log(f"new event M{props.get('mag')} {props.get('place')}")
             if send_message(cfg, text):
                 sent += 1
-                time.sleep(2)  # be gentle on the mesh
         else:
             log(f"seeded event M{props.get('mag')} {props.get('place')} (no alert)")
 
