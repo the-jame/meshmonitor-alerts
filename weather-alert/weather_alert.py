@@ -327,10 +327,17 @@ def event_ok(cfg: Config, p: dict) -> bool:
 
 
 def alert_key(p: dict) -> str:
+    """Identity of a warning: event + area + expiry.
+
+    NWS re-issues an alert with a refreshed ``onset`` (and a new CAP id) while
+    the event, area and expiry are unchanged, so onset must not be part of the
+    identity or the same warning re-alerts as soon as the cooldown expires.
+    The expiry stays in the key, so a genuine extension is new information.
+    """
     return "|".join([
         str(p.get("event") or "").strip().lower(),
-        str(p.get("onset") or "").strip(),
         str(p.get("areaDesc") or "").strip().lower(),
+        str(p.get("expires") or p.get("ends") or "").strip(),
     ])
 
 
