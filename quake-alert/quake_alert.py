@@ -121,6 +121,16 @@ class Config:
             for t in os.environ.get("EXCLUDE_AREAS", "").split(",")
             if t.strip()
         ]
+        # "minlat,maxlat,minlon,maxlon" boxes separated by ';'
+        self.exclude_boxes = []
+        for chunk in os.environ.get("EXCLUDE_BOXES", "").split(";"):
+            parts = [p.strip() for p in chunk.split(",")]
+            if len(parts) != 4:
+                continue
+            try:
+                self.exclude_boxes.append(tuple(float(p) for p in parts))
+            except ValueError:
+                continue
 
 
 # --------------------------------------------------------------------------- #
@@ -199,13 +209,30 @@ def is_california(feature: dict, exclude_areas: tuple[str, ...] = ()) -> bool:
     return bool(CA_PLACE_RE.search(place))
 
 
+def in_excluded_box(cfg: Config, feature: dict) -> bool:
+    lat, lon = _epicenter(feature)
+    if lat is None or lon is None:
+        return False
+    return any(
+        min_lat <= lat <= max_lat and min_lon <= lon <= max_lon
+        for min_lat, max_lat, min_lon, max_lon in cfg.exclude_boxes
+    )
+
+
 def filter_features(cfg: Config, features: list[dict]) -> list[dict]:
-    if not cfg.california_only:
-        return features
-    kept = [f for f in features if is_california(f, tuple(cfg.exclude_areas))]
+    kept = []
+    boxed = 0
+    for feature in features:
+        if cfg.exclude_boxes and in_excluded_box(cfg, feature):
+            boxed += 1
+            continue
+        if cfg.california_only and not is_california(feature, tuple(cfg.exclude_areas)):
+            continue
+        kept.append(feature)
     dropped = len(features) - len(kept)
     if dropped:
-        log(f"ignored {dropped} event(s) outside the configured area")
+        log(f"ignored {dropped} event(s) outside the configured area"
+            + (f" ({boxed} inside excluded boxes)" if boxed else ""))
     return kept
 
 

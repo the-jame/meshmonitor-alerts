@@ -84,6 +84,7 @@ retried three times on 429/5xx.
 | `EARTHQUAKE_ONLY` | `true` | drop quarry blasts and other non-tectonic events |
 | `CALIFORNIA_ONLY` | `true` | require a `, CA` place string |
 | `EXCLUDE_AREAS` | — | comma-separated place fragments to drop |
+| `EXCLUDE_BOXES` | — | `minlat,maxlat,minlon,maxlon` rectangles, `;`-separated, dropped by epicenter |
 | `MIN_LATITUDE` / `MAX_LATITUDE` | `32.5` / `36.0` | bounding box |
 | `MIN_LONGITUDE` / `MAX_LONGITUDE` | `-124.5` / `-114.0` | bounding box |
 | `MAX_MESSAGE_BYTES` | `190` | truncation budget |
